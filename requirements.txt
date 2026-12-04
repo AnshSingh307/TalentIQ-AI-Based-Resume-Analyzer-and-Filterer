@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+gunicorn
+sqlalchemy
+pymssql
+python-multipart
+python-dotenv
+azure-ai-documentintelligence
+azure-storage-blob

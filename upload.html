@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TalentIQ - Resume upload</title>
+  <style>
+    body { font-family: "Times New Roman", serif; background: #f5efe6; color: #2b1d1d; margin: 0; padding: 24px; }
+    h1 { color: #6b1f2a; }
+    .card { background: #fffaf2; border: 1px solid #d9cdb8; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+    button { background: #6b1f2a; color: #fff; border: 0; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 16px; }
+    button:disabled { opacity: .5; cursor: wait; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #d9cdb8; vertical-align: top; }
+    .wrap { overflow-x: auto; }
+    #msg { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Resume inbox</h1>
+  <a href="/">Back to workspace</a>
+
+  <div class="card">
+    <p>Pick a resume image (PNG or JPG, up to 5 MB).</p>
+    <input type="file" id="file" accept="image/png,image/jpeg">
+    <button id="go">Upload and read</button>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card wrap">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Skills</th><th>File</th><th></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const msg = document.getElementById("msg");
+    const rows = document.getElementById("rows");
+    const btn = document.getElementById("go");
+
+    function cell(tr, text) {
+      const td = document.createElement("td");
+      td.textContent = text || "-";
+      tr.appendChild(td);
+      return td;
+    }
+
+    async function load() {
+      const res = await fetch("/api/resumes");
+      const list = await res.json();
+      rows.innerHTML = "";
+      for (const r of list) {
+        const tr = document.createElement("tr");
+        cell(tr, r.full_name);
+        cell(tr, r.email);
+        cell(tr, r.phone);
+        cell(tr, r.skills);
+        const fileTd = cell(tr, "");
+        const a = document.createElement("a");
+        a.href = "/api/resumes/" + r.id + "/image";
+        a.target = "_blank";
+        a.textContent = r.file_name;
+        fileTd.appendChild(a);
+        const delTd = document.createElement("td");
+        const del = document.createElement("button");
+        del.textContent = "Delete";
+        del.onclick = async () => {
+          await fetch("/api/resumes/" + r.id, { method: "DELETE" });
+          load();
+        };
+        delTd.appendChild(del);
+        tr.appendChild(delTd);
+        rows.appendChild(tr);
+      }
+    }
+
+    btn.onclick = async () => {
+      const f = document.getElementById("file").files[0];
+      if (!f) { msg.textContent = "Choose an image first."; return; }
+      const form = new FormData();
+      form.append("file", f);
+      btn.disabled = true;
+      msg.textContent = "Reading the resume with Azure. This can take a few seconds...";
+      try {
+        const res = await fetch("/api/resumes", { method: "POST", body: form });
+        const data = await res.json();
+        msg.textContent = res.ok ? "Done. Saved to Azure SQL." : (data.detail || "Upload failed.");
+        load();
+      } catch (e) {
+        msg.textContent = "Could not reach the server.";
+      }
+      btn.disabled = false;
+    };
+
+    load();
+  </script>
+</body>
+</html>
